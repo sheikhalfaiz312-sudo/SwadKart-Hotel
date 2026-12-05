@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SwadKart Partner - होटल ऐप</title>
+  <style>
+    * { box-sizing: border-box; font-family: sans-serif; }
+    body { margin: 0; background: #f1f2f6; padding-bottom: 40px; }
+    header { background: #1e90ff; color: white; padding: 15px; text-align: center; }
+    .container { padding: 15px; max-width: 550px; margin: auto; }
+    .box { background: white; padding: 16px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
+    input, select { width: 100%; padding: 10px; margin: 7px 0; border: 1px solid #ced6e0; border-radius: 8px; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #1e90ff; color: white; font-weight: bold; cursor: pointer; }
+    .order-card { background: white; padding: 14px; border-radius: 10px; margin-bottom: 12px; border-left: 5px solid #1e90ff; }
+  </style>
+</head>
+<body>
+<header>
+  <h2 style="margin:0;">🏨 SwadKart Hotel Partner</h2>
+  <p id="hotelHeaderSub" style="margin:3px 0 0; font-size:12px;">रेस्टोरेंट पार्टनर डैशबोर्ड</p>
+</header>
+<div class="container">
+  <div id="loginBox" class="box">
+    <h3 style="margin-top:0;">🔐 होटल पार्टनर लॉगिन</h3>
+    <input type="tel" id="loginPhone" placeholder="रजिस्टर्ड मोबाइल नंबर">
+    <input type="password" id="loginPass" placeholder="पासवर्ड">
+    <button class="btn" onclick="hotelLogin()">लॉगिन करें</button>
+  </div>
+  <div id="dashBox" style="display:none;">
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <button class="btn" style="background:#2ed573;" onclick="showSec('hOrders')">📦 मेरे ऑर्डर्स</button>
+      <button class="btn" style="background:#ffa502;" onclick="showSec('hMenu')">🍲 नया खाना जोड़ें</button>
+    </div>
+    <div id="hOrders"></div>
+    <div id="hMenu" class="box" style="display:none;">
+      <h3 style="margin-top:0;">➕ अपने होटल का खाना जोड़ें</h3>
+      <select id="cat">
+        <option value="Thali">🍱 स्पेशल थाली</option>
+        <option value="Biryani">🍛 बिरयानी / राइस</option>
+        <option value="FastFood">🍔 फास्ट फूड / चाइनीज</option>
+      </select>
+      <input type="text" id="dName" placeholder="खाने का नाम">
+      <input type="text" id="dDesc" placeholder="विवरण">
+      <input type="number" id="dPrice" placeholder="कीमत ₹ में">
+      <input type="url" id="dImg" placeholder="फोटो लिंक (वैकल्पिक)">
+      <button class="btn" onclick="addHotelDish()">मेनू में जोड़ें</button>
+    </div>
+  </div>
+</div>
+<script>
+  function showSec(id) {
+    document.getElementById('hOrders').style.display = id === 'hOrders' ? 'block' : 'none';
+    document.getElementById('hMenu').style.display = id === 'hMenu' ? 'block' : 'none';
+  }
+</script>
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getDatabase, ref, push, set, onValue, update } from "https://gstatic.com";
+
+  const app = initializeApp({
+    apiKey: "AIzaSyBoHMcxNyooYirUGXDQpHOjTJz3vxTTBU",
+    authDomain: "https://firebaseapp.com",
+    databaseURL: "https://firebaseio.com",
+    projectId: "swadkart-3ba69",
+    storageBucket: "swadkart-3ba69.firebasestorage.app",
+    messagingSenderId: "312704559718",
+    appId: "1:312704559718:web:0ec513e91a0b2a65189ba7"
+  });
+  const db = getDatabase(app);
+  let myHotel = null;
+  let hotelsData = {};
+
+  onValue(ref(db, 'hotels'), snap => { hotelsData = snap.val() || {}; });
+
+  window.hotelLogin = function() {
+    const phone = document.getElementById('loginPhone').value.trim();
+    const pass = document.getElementById('loginPass').value.trim();
+    const found = Object.values(hotelsData).find(h => h.phone === phone && h.pass === pass);
+    if (!found) return alert('गलत मोबाइल नंबर या पासवर्ड! Admin से संपर्क करें।');
+    myHotel = found;
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('dashBox').style.display = 'block';
+    document.getElementById('hotelHeaderSub').innerText = '🏨 ' + myHotel.name;
+    loadHotelOrders();
+  };
+
+  function loadHotelOrders() {
+    onValue(ref(db, 'orders'), snap => {
+      const box = document.getElementById('hOrders');
+      box.innerHTML = '';
+      const data = snap.val();
+      if (!data) { box.innerHTML = '<div class="box">अभी कोई ऑर्डर नहीं है।</div>'; return; }
+      let count = 0;
+      Object.keys(data).reverse().forEach(id => {
+        const o = data[id];
+        const myItems = (o.items || []).filter(i => i.kitchen === myHotel.name);
+        if (myItems.length === 0) return;
+        count++;
+        const txt = myItems.map(i => `${i.name} (₹${i.price})`).join(', ');
+        box.innerHTML += `
+          <div class="order-card">
+            <div style="display:flex; justify-content:space-between;">
+              <b>👤 ${o.customerName}</b>
+              <span style="background:#ffeaa7; padding:2px 8px; border-radius:4px; font-size:12px;">${o.status}</span>
+            </div>
+            <p style="margin:6px 0;">🍲 <b>${txt}</b></p>
+            <p style="margin:4px 0; font-size:12px; color:#57606f;">📍 ${o.address}</p>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+              <button onclick="setOrderStat('${id}', 'Accepted')" style="flex:1; padding:8px; background:#1e90ff; color:white; border:none; border-radius:6px;">Accept करें</button>
+              <button onclick="setOrderStat('${id}', 'Ready for Pickup')" style="flex:1; padding:8px; background:#2ed573; color:white; border:none; border-radius:6px;">खाना तैयार है</button>
+            </div>
+          </div>
+        `;
+      });
+      if (count === 0) box.innerHTML = '<div class="box">आपके होटल के लिए अभी कोई नया ऑर्डर नहीं है।</div>';
+    });
+  }
+
+  window.setOrderStat = (id, status) => update(ref(db, 'orders/' + id), { status });
+
+  window.addHotelDish = function() {
+    const name = document.getElementById('dName').value.trim();
+    const desc = document.getElementById('dDesc').value.trim();
+    const price = Number(document.getElementById('dPrice').value);
+    const image = document.getElementById('dImg').value.trim();
+    const category = document.getElementById('cat').value;
+    if (!name || !price) return alert('नाम और कीमत भरें!');
+    set(push(ref(db, 'menu')), {
+      type: 'Partner Hotel', hotelName: myHotel.name, category, name, desc: desc || 'ताज़ा खाना', price, image
+    }).then(() => {
+      alert('✅ आपका आइटम लाइव हो गया है!');
+      ['dName', 'dDesc', 'dPrice', 'dImg'].forEach(i => document.getElementById(i).value = '');
+    });
+  };
+</script>
+</body>
+</html>
