@@ -13,6 +13,8 @@
     .btn{width:100%;padding:12px;border:none;border-radius:8px;background:#1e90ff;color:#fff;font-weight:bold;cursor:pointer}
     .order-card{background:#fff;padding:14px;border-radius:10px;margin-bottom:12px;border-left:5px solid #1e90ff}
     .file-label{display:block;background:#f1f2f6;border:2px dashed #1e90ff;color:#1e90ff;padding:12px;text-align:center;border-radius:8px;font-weight:bold;margin:6px 0;cursor:pointer}
+    .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;text-align:center}
+    .s-box{background:#fff;padding:10px;border-radius:10px}
   </style>
 </head>
 <body>
@@ -28,60 +30,64 @@
     <button class="btn" id="loginBtn" onclick="hotelLogin()">लॉगिन करें</button>
   </div>
   <div id="dashBox" style="display:none">
+    <div class="box" style="display:flex;justify-content:space-between;align-items:center;padding:12px">
+      <div><b>दुकान की स्थिति:</b><br><small id="shopStatTxt" style="color:#2ed573;font-weight:bold">🟢 अभी ओपन है</small></div>
+      <button id="toggleShopBtn" onclick="toggleShop()" style="padding:10px 14px;border:none;border-radius:8px;background:#ff4757;color:#fff;font-weight:bold">🔴 बंद करें</button>
+    </div>
+    <div class="stats">
+      <div class="s-box"><h3 id="hTotalSale" style="margin:0;color:#1e90ff">₹0</h3><small>कुल बिक्री</small></div>
+      <div class="s-box"><h3 id="hNetPay" style="margin:0;color:#2ed573">₹0</h3><small>आपकी शुद्ध कमाई</small></div>
+    </div>
     <div style="display:flex;gap:8px;margin-bottom:12px">
-      <button class="btn" style="background:#2ed573" onclick="showSec('hOrders')">📦 मेरे ऑर्डर्स</button>
-      <button class="btn" style="background:#ffa502" onclick="showSec('hMenu')">🍲 नया खाना जोड़ें</button>
+      <button class="btn" style="background:#2ed573" onclick="showSec('hOrders')">📦 ऑर्डर्स</button>
+      <button class="btn" style="background:#ffa502" onclick="showSec('hMenu')">🍲 मेनू व स्टॉक</button>
     </div>
     <div id="hOrders"></div>
-    <div id="hMenu" class="box" style="display:none">
-      <h3 style="margin-top:0">➕ अपने होटल का खाना जोड़ें</h3>
-      <select id="cat">
-        <option value="Thali">🍱 स्पेशल थाली</option>
-        <option value="Biryani">🍛 बिरयानी / राइस</option>
-        <option value="FastFood">🍔 फास्ट फूड / चाइनीज</option>
-      </select>
-      <input type="text" id="dName" placeholder="खाने का नाम">
-      <input type="text" id="dDesc" placeholder="विवरण">
-      <input type="number" id="dPrice" placeholder="कीमत ₹ में">
-      <label class="file-label" for="hFile">📷 गैलरी से खाने की फ़ोटो चुनें</label>
-      <input type="file" id="hFile" accept="image/*" style="display:none" onchange="pickHotelImg(this)">
-      <img id="hPrev" style="display:none;width:90px;height:90px;object-fit:cover;border-radius:10px;margin:6px auto">
-      <button class="btn" id="hAddBtn" onclick="addHotelDish()">मेनू में जोड़ें</button>
+    <div id="hMenu" style="display:none">
+      <div class="box">
+        <h3 style="margin-top:0">➕ अपने होटल का खाना जोड़ें</h3>
+        <select id="cat">
+          <option value="Thali">🍱 स्पेशल थाली</option>
+          <option value="Biryani">🍛 बिरयानी / राइस</option>
+          <option value="FastFood">🍔 फास्ट फूड / चाइनीज</option>
+        </select>
+        <input type="text" id="dName" placeholder="खाने का नाम">
+        <input type="text" id="dDesc" placeholder="विवरण">
+        <input type="number" id="dPrice" placeholder="कीमत ₹ में">
+        <label class="file-label" for="hFile">📷 गैलरी से खाने की फ़ोटो चुनें</label>
+        <input type="file" id="hFile" accept="image/*" style="display:none" onchange="pickHotelImg(this)">
+        <img id="hPrev" style="display:none;width:90px;height:90px;object-fit:cover;border-radius:10px;margin:6px auto">
+        <button class="btn" id="hAddBtn" onclick="addHotelDish()">मेनू में जोड़ें</button>
+      </div>
+      <div class="box"><h4>📋 मेरा मेनू (स्टॉक कंट्रोल)</h4><div id="myMenuList"></div></div>
     </div>
   </div>
 </div>
 <script>
 const dbId = "swadkart-3ba69-default-rtdb";
 const DB = "https://" + dbId + ".firebaseio.com";
-let myHotel = null, hotelImgBase64 = "";
+let myHotel = null, myHotelKey = null, hotelImgBase64 = "";
 
 function pickHotelImg(input) {
-  const file = input.files[0];
-  if(!file) return;
+  const file = input.files[0]; if(!file) return;
   const reader = new FileReader();
   reader.onload = function(e) {
     const img = new Image();
     img.onload = function() {
       const canvas = document.createElement('canvas');
-      const maxW = 350;
-      const scale = maxW / img.width;
-      canvas.width = maxW;
-      canvas.height = img.height * scale;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const maxW = 350, scale = maxW / img.width;
+      canvas.width = maxW; canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       hotelImgBase64 = canvas.toDataURL('image/jpeg', 0.7);
-      const prev = document.getElementById('hPrev');
-      prev.src = hotelImgBase64;
-      prev.style.display = 'block';
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
+      const prev = document.getElementById('hPrev'); prev.src = hotelImgBase64; prev.style.display = 'block';
+    }; img.src = e.target.result;
+  }; reader.readAsDataURL(file);
 }
 
 function showSec(id) {
   document.getElementById('hOrders').style.display = id === 'hOrders' ? 'block' : 'none';
   document.getElementById('hMenu').style.display = id === 'hMenu' ? 'block' : 'none';
+  if(id === 'hMenu') loadMyMenu();
 }
 
 async function api(p, m='GET', b=null) {
@@ -97,26 +103,49 @@ async function hotelLogin() {
   if(!phone || !pass) return alert('मोबाइल नंबर और पासवर्ड डालें!');
   const btn = document.getElementById('loginBtn'); btn.innerText = 'चेक हो रहा है...';
   const data = await api('hotels'); btn.innerText = 'लॉगिन करें';
-  const hotels = data ? Object.values(data) : [];
-  const found = hotels.find(h => String(h.phone).trim() === phone && String(h.pass).trim() === pass);
-  if(!found) return alert('❌ गलत मोबाइल नंबर या पासवर्ड!');
-  myHotel = found;
+  if(data) {
+    Object.keys(data).forEach(k => {
+      if(String(data[k].phone).trim() === phone && String(data[k].pass).trim() === pass) {
+        myHotel = data[k]; myHotelKey = k;
+      }
+    });
+  }
+  if(!myHotel) return alert('❌ गलत मोबाइल नंबर या पासवर्ड!');
   document.getElementById('loginBox').style.display = 'none';
   document.getElementById('dashBox').style.display = 'block';
   document.getElementById('hotelHeaderSub').innerText = '🏨 ' + myHotel.name;
-  loadHotelOrders(); setInterval(loadHotelOrders, 8000);
+  updateShopUI(); loadHotelOrders(); setInterval(loadHotelOrders, 8000);
+}
+
+function updateShopUI() {
+  const open = myHotel.isOpen !== false;
+  document.getElementById('shopStatTxt').innerText = open ? '🟢 अभी ओपन है (ऑर्डर चालू)' : '🔴 अभी बंद है';
+  document.getElementById('shopStatTxt').style.color = open ? '#2ed573' : '#ff4757';
+  const btn = document.getElementById('toggleShopBtn');
+  btn.innerText = open ? '🔴 दुकान बंद करें' : '🟢 दुकान खोलें';
+  btn.style.background = open ? '#ff4757' : '#2ed573';
+}
+
+async function toggleShop() {
+  const newState = !(myHotel.isOpen !== false);
+  await api('hotels/' + myHotelKey, 'PATCH', { isOpen: newState });
+  myHotel.isOpen = newState;
+  updateShopUI();
 }
 
 async function loadHotelOrders() {
   const data = await api('orders');
   const box = document.getElementById('hOrders'); box.innerHTML = '';
   if(!data) { box.innerHTML = '<div class="box">अभी कोई ऑर्डर नहीं है।</div>'; return; }
-  let count = 0;
+  let count = 0, sale = 0;
+  const comm = Number(myHotel.commission || 15);
   Object.keys(data).reverse().forEach(id => {
     const o = data[id];
     const myItems = (o.items || []).filter(i => i.kitchen === myHotel.name);
     if(myItems.length === 0) return;
     count++;
+    const itemSum = myItems.reduce((s,i)=>s+Number(i.price||0), 0);
+    sale += itemSum;
     const txt = myItems.map(i => `${i.name} (₹${i.price})`).join(', ');
     box.innerHTML += `<div class="order-card">
       <div style="display:flex;justify-content:space-between"><b>👤 ${o.customerName}</b><span style="background:#ffeaa7;padding:2px 8px;border-radius:4px;font-size:12px">${o.status}</span></div>
@@ -126,10 +155,28 @@ async function loadHotelOrders() {
         <button onclick="setOrderStat('${id}', 'Ready for Pickup')" style="flex:1;padding:8px;background:#2ed573;color:white;border:none;border-radius:6px">खाना तैयार है</button>
       </div></div>`;
   });
+  document.getElementById('hTotalSale').innerText = '₹' + sale;
+  document.getElementById('hNetPay').innerText = '₹' + Math.round(sale - (sale * comm / 100));
   if(count === 0) box.innerHTML = '<div class="box">आपके होटल के लिए अभी कोई नया ऑर्डर नहीं है।</div>';
 }
 
 async function setOrderStat(id, status) { await api('orders/' + id, 'PATCH', { status }); loadHotelOrders(); }
+
+async function loadMyMenu() {
+  const d = await api('menu');
+  const box = document.getElementById('myMenuList'); box.innerHTML = '';
+  if(!d) return;
+  Object.keys(d).forEach(k => {
+    if(d[k].hotelName !== myHotel.name) return;
+    const st = d[k].inStock !== false;
+    box.innerHTML += `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center">
+      <div><b>${d[k].name}</b> - ₹${d[k].price}</div>
+      <button onclick="toggleStock('${k}', ${!st})" style="background:${st?'#2ed573':'#ff4757'};color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:12px">${st?'✅ उपलब्ध':'❌ खत्म (Sold Out)'}</button>
+    </div>`;
+  });
+}
+
+async function toggleStock(k, val) { await api('menu/' + k, 'PATCH', { inStock: val }); loadMyMenu(); }
 
 async function addHotelDish() {
   const name = document.getElementById('dName').value.trim();
@@ -139,12 +186,12 @@ async function addHotelDish() {
   if(!name || !price) return alert('नाम और कीमत भरें!');
   const btn = document.getElementById('hAddBtn'); btn.innerText = 'फ़ोटो सेव हो रही है...';
   await api('menu', 'POST', {
-    type: 'Partner Hotel', hotelName: myHotel.name, category, name, desc: desc || 'ताज़ा खाना', price, image: hotelImgBase64
+    type: 'Partner Hotel', hotelName: myHotel.name, category, name, desc: desc || 'ताज़ा खाना', price, image: hotelImgBase64, inStock: true
   });
   alert('✅ आपका आइटम और फ़ोटो लाइव हो गए हैं!');
   ['dName', 'dDesc', 'dPrice', 'hFile'].forEach(i => document.getElementById(i).value = '');
   document.getElementById('hPrev').style.display = 'none';
-  hotelImgBase64 = ""; btn.innerText = 'मेनू में जोड़ें';
+  hotelImgBase64 = ""; btn.innerText = 'मेनू में जोड़ें'; loadMyMenu();
 }
 </script>
 </body>
