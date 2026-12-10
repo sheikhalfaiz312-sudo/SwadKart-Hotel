@@ -174,11 +174,19 @@ async function loadMyMenu() {
   Object.keys(d).forEach(k => {
     if(d[k].hotelName !== myHotel.name) return;
     const st = d[k].inStock !== false;
-    box.innerHTML += `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center"><div><b>${d[k].name}</b> - ₹${d[k].price}</div><button onclick="toggleStock('${k}', ${!st})" style="background:${st?'#2ed573':'#ff4757'};color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:12px">${st?'✅ उपलब्ध':'❌ खत्म (Sold Out)'}</button></div>`;
+    box.innerHTML += `<div style="padding:8px 0;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center">
+      <div><b>${d[k].name}</b> - ₹${d[k].price}</div>
+      <div style="display:flex;gap:6px">
+        <button onclick="toggleStock('${k}', ${!st})" style="background:${st?'#2ed573':'#ffa502'};color:#fff;border:none;padding:5px 10px;border-radius:6px;font-size:12px">${st?'✅ उपलब्ध':'❌ खत्म'}</button>
+        <button onclick="delHotelDish('${k}')" style="background:#ff4757;color:#fff;border:none;padding:5px 9px;border-radius:6px;font-size:12px">🗑️</button>
+      </div>
+    </div>`;
   });
 }
 
 async function toggleStock(k, val) { await api('menu/' + k, 'PATCH', { inStock: val }); loadMyMenu(); }
+async function delHotelDish(k) { if(confirm('क्या आप इस आइटम को हमेशा के लिए डिलीट करना चाहते हैं?')) { await api('menu/' + k, 'DELETE'); loadMyMenu(); } }
+    
 
 async function addHotelDish() {
   const name = document.getElementById('dName').value.trim(), desc = document.getElementById('dDesc').value.trim(), price = Number(document.getElementById('dPrice').value), category = document.getElementById('cat').value;
